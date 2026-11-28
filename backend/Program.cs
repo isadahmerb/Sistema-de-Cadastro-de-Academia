@@ -34,6 +34,59 @@ if (app.Environment.IsDevelopment()) { app.MapOpenApi(); }
 
 app.UseHttpsRedirection();
 
+app.Use(async (ctx, next) =>
+{
+    // Rotas públicas
+    if (ctx.Request.Path.StartsWithSegments("/login") ||
+        ctx.Request.Path.StartsWithSegments("/openapi"))
+    {
+        await next();
+        return;
+    }
+
+    string? token = ctx.Request.Headers["session-token"].FirstOrDefault();
+
+    // Horas desde o último uso (null se o token não existe)
+    object? result = null;
+    if (!string.IsNullOrEmpty(token))
+    {
+        using SqliteCommand select = new(
+            @"SELECT (julianday('now') - julianday(last_used)) * 24
+              FROM Current_sessions WHERE session_token = $t",
+            sqlConnection);
+        select.Parameters.AddWithValue("$t", token);
+        result = select.ExecuteScalar();
+    }
+
+    if (result is not double horas)
+    {
+        ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+        return;
+    }
+
+    if (horas > 8)
+    {
+        using SqliteCommand del = new(
+            "DELETE FROM Current_sessions WHERE session_token = $t", sqlConnection);
+        del.Parameters.AddWithValue("$t", token);
+        del.ExecuteNonQuery();
+        
+        ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+        return;
+    }
+
+    // Token válido: atualiza o último uso
+    using SqliteCommand upd = new(
+        "UPDATE Current_sessions SET last_used = CURRENT_TIMESTAMP WHERE session_token = $t",
+        sqlConnection);
+    upd.Parameters.AddWithValue("$t", token);
+    upd.ExecuteNonQuery();
+
+    await next();
+});
+
 app.MapGet("/clientes/{id}", (int id) =>
 {
     // TODO: Validação das informações recebidas
