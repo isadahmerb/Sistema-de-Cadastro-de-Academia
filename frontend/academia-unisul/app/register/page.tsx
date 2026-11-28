@@ -2,6 +2,7 @@
 
 import { useState, type ChangeEvent, type SyntheticEvent } from "react";
 import Link from "next/link";
+import { apiFetch } from "../lib/api";
 
 const vazio = { nome: "", cpf: "", telefone: "", endereco: "" };
 
@@ -37,7 +38,7 @@ export default function RegisterPage() {
 
     setEnviando(true);
     try {
-      const res = await fetch("/api/clientes", {
+      const res = await apiFetch("/api/clientes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

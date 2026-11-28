@@ -3,7 +3,8 @@ setlocal EnableExtensions EnableDelayedExpansion
 
 rem Cria o banco SQLite e suas tabelas.
 rem Requer o cliente de linha de comando "sqlite3" no PATH.
-rem Este script fica na mesma pasta do create_database.py.
+rem Este script fica na raiz do projeto, ao lado da pasta backend.
+rem Pode ser executado mais de uma vez: so cria o que ainda nao existe.
 
 rem Caminhos do projeto
 set "DIR_SCRIPT=%~dp0"
@@ -241,6 +242,31 @@ rem ---------------------------------------------------------------
 ::SQL|    )
 ::SQL|);
 ::SQL|
+::SQL|-- Validade da assinatura de cada membro (uma linha por membro)
+::SQL|CREATE TABLE IF NOT EXISTS Validade_Assinaturas (
+::SQL|    id_membro INTEGER PRIMARY KEY
+::SQL|        REFERENCES Membros(id) ON UPDATE CASCADE ON DELETE CASCADE,
+::SQL|    data_final TEXT NOT NULL
+::SQL|);
+::SQL|
+::SQL|-- Dias em que um membro realizou uma ficha de treino (A, B ou C)
+::SQL|CREATE TABLE IF NOT EXISTS Historico_Treinos (
+::SQL|    id INTEGER PRIMARY KEY AUTOINCREMENT,
+::SQL|    id_membro INTEGER NOT NULL,
+::SQL|    id_treino INTEGER NOT NULL,
+::SQL|    dia TEXT NOT NULL,
+::SQL|
+::SQL|    FOREIGN KEY (id_membro)
+::SQL|        REFERENCES Membros(id)
+::SQL|        ON UPDATE CASCADE
+::SQL|        ON DELETE CASCADE,
+::SQL|
+::SQL|    FOREIGN KEY (id_treino)
+::SQL|        REFERENCES Treino(id)
+::SQL|        ON UPDATE CASCADE
+::SQL|        ON DELETE RESTRICT
+::SQL|);
+::SQL|
 ::SQL|CREATE TABLE IF NOT EXISTS Current_sessions (
 ::SQL|    session_token TEXT NOT NULL PRIMARY KEY,
 ::SQL|    last_used TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -269,6 +295,12 @@ rem ---------------------------------------------------------------
 ::IDX|
 ::IDX|CREATE INDEX IF NOT EXISTS idx_historico_treino
 ::IDX|    ON Historico_Atividades(id_treino);
+::IDX|
+::IDX|CREATE INDEX IF NOT EXISTS idx_historico_treinos_membro_dia
+::IDX|    ON Historico_Treinos(id_membro, dia);
+::IDX|
+::IDX|CREATE INDEX IF NOT EXISTS idx_historico_treinos_treino
+::IDX|    ON Historico_Treinos(id_treino);
 ::IDX|
 ::IDX|CREATE INDEX IF NOT EXISTS idx_current_sessions_last_used
 ::IDX|    ON Current_sessions(last_used);

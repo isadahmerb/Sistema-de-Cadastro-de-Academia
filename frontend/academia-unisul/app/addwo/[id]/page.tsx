@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { apiFetch } from "@/app/lib/api";
 
 type Exercicio = { id: number; nome: string };
 type Item = {
@@ -74,9 +75,9 @@ function EditarTreino() {
   useEffect(() => {
     async function carregar() {
       const [rCliente, rTreinos, rExercicios] = await Promise.all([
-        fetch(`/api/clientes/${id}`),
-        fetch(`/api/treinos/${id}`),
-        fetch("/api/exercicios"),
+        apiFetch(`/api/clientes/${id}`),
+        apiFetch(`/api/treinos/${id}`),
+        apiFetch("/api/exercicios"),
       ]);
       if (!rCliente.ok || !rTreinos.ok || !rExercicios.ok) throw new Error();
 
@@ -148,7 +149,7 @@ function EditarTreino() {
 
     setErro("");
     try {
-      const r = await fetch("/api/exercicios", {
+      const r = await apiFetch("/api/exercicios", {
         method: "POST",
         headers: JSON_HEADERS,
         body: JSON.stringify({ nome, descricao: null }),
@@ -188,7 +189,7 @@ function EditarTreino() {
       const antigos = original[treinoAtual];
 
       for (const a of antigos) {
-        const r = await fetch(`/api/treinos/${idTreino}/set/${a.idSet}`, {
+        const r = await apiFetch(`/api/treinos/${idTreino}/set/${a.idSet}`, {
           method: "DELETE",
         });
         if (!r.ok && r.status !== 404) throw new Error();
@@ -204,7 +205,7 @@ function EditarTreino() {
 
         if (idSet === null || mudou) {
           if (item.idExercicio === null) throw new Error();
-          const r = await fetch("/api/sets", {
+          const r = await apiFetch("/api/sets", {
             method: "POST",
             headers: JSON_HEADERS,
             body: JSON.stringify({
@@ -217,13 +218,13 @@ function EditarTreino() {
           idSet = (await r.json()).id;
         }
 
-        const r2 = await fetch(`/api/treinos/${idTreino}/set/${idSet}`, {
+        const r2 = await apiFetch(`/api/treinos/${idTreino}/set/${idSet}`, {
           method: "POST",
         });
         if (!r2.ok) throw new Error();
       }
 
-      const rT = await fetch(`/api/treinos/${id}`);
+      const rT = await apiFetch(`/api/treinos/${id}`);
       if (!rT.ok) throw new Error();
       const { treinos }: { treinos: TreinoApi[] } = await rT.json();
       const novos = converter(treinos[LETRAS.indexOf(treinoAtual)], catalogo);

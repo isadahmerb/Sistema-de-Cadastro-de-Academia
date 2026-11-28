@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { apiFetch } from "../lib/api";
 
 export type ExercicioDoTreino = {
   idSet: number;
@@ -12,47 +13,90 @@ export type ExercicioDoTreino = {
 };
 export type Treino = { id: string; nome: string; exercicios: ExercicioDoTreino[] };
 
-export type Pagamento = {
-  id: number;
-  referencia: string;
-  vencimento: string;
-  valor: number;
-  status: "Aberto" | "Pago";
-};
+
+export type Assinatura = { dataFinal: string; ativa: boolean } | null; //null = sem assinatura
 export type Atividade = { id: number; treino: string; data: string; hora: string };
 export type Aluno = {
   id: number;
   nome: string;
   matricula: string;
   treinos: Treino[];
-  pagamentos: Pagamento[];
+  assinatura: Assinatura;
   historico: Atividade[];
 };
 
-const brl = (v: number) =>
-  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
-const parseData = (s: string) => {
-  const [d, m, a] = s.split("/").map(Number);
-  return new Date(a, m - 1, d);
+const formatarData = (dia: string) => {
+  const [a, m, d] = dia.split("-");
+  return `${d}/${m}/${a}`;
 };
 
-const situacao = (p: Pagamento): "pago" | "aberto" | "vencido" => {
-  if (p.status === "Pago") return "pago";
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
-  return parseData(p.vencimento) < hoje ? "vencido" : "aberto";
-};
-
-const corPagamento = {
-  pago: "bg-green-100",
-  aberto: "bg-yellow-100",
-  vencido: "bg-red-200",
-};
-
-export default function BoxTreino({ aluno }: { aluno: Aluno | null }) {
+export default function BoxTreino({
+  aluno,
+  onRenovar,
+  renovando = false,
+  onExcluir,
+}: {
+  aluno: Aluno | null;
+  onRenovar?: (meses: number) => void;
+  renovando?: boolean;
+  onExcluir?: () => void;
+}) {
   const [aberto, setAberto] = useState<string | null>(null);
-  const [filtro, setFiltro] = useState<"Aberto" | "Pago" | "Todos">("Aberto");
+
+  const [editando, setEditando] = useState(false);
+  const [form, setForm] = useState({ name: "", cpf: "", telefone: "", address: "" });
+  const [erroEdit, setErroEdit] = useState("");
+  const [salvando, setSalvando] = useState(false);
+
+  const pega = (o: Record<string, unknown>, nome: string) => {
+    const k = Object.keys(o).find((x) => x.toLowerCase() === nome);
+    return k ? String(o[k] ?? "") : "";
+  };
+
+  async function abrirEdicao() {
+    if (!aluno) return;
+    setErroEdit("");
+    setEditando(true);
+    const res = await apiFetch(`/api/clientes/${aluno.id}`);
+    if (!res.ok) {
+      setErroEdit("Não foi possível carregar os dados do aluno");
+      return;
+    }
+    const d: Record<string, unknown> = await res.json();
+    setForm({
+      name: pega(d, "nome"),
+      cpf: pega(d, "cpf"),
+      telefone: pega(d, "telefone"),
+      address: pega(d, "endereco"),
+    });
+  }
+
+  async function salvarDados(e: React.SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!aluno) return;
+    const cpf = form.cpf.replace(/\D/g, "");
+    if (!form.name.trim() || cpf.length !== 11) {
+      setErroEdit("Informe o nome e um CPF com 11 dígitos");
+      return;
+    }
+    setSalvando(true);
+    setErroEdit("");
+    const res = await apiFetch(`/api/clientes/${aluno.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...form, name: form.name.trim(), cpf }),
+    });
+    setSalvando(false);
+    if (res.status === 409) {
+      setErroEdit("Já existe um aluno com esse CPF");
+      return;
+    }
+    if (!res.ok) {
+      setErroEdit("Não foi possível salvar");
+      return;
+    }
+    window.location.reload();
+  }
 
   if (!aluno) {
     return (
@@ -62,15 +106,69 @@ export default function BoxTreino({ aluno }: { aluno: Aluno | null }) {
     );
   }
 
-  const pagamentos = aluno.pagamentos.filter(
-    (p) => filtro === "Todos" || p.status === filtro
-  );
-
   return (
     <section className="flex h-[32rem] flex-col rounded-lg border border-black bg-white">
-      <h2 className="border-b border-black p-3 text-lg font-bold">{aluno.nome}</h2>
+      <div className="flex items-center justify-between border-b border-black p-3">
+        <h2 className="text-lg font-bold">{aluno.nome}</h2>
+        <div className="flex gap-1">
+          <button
+            type="button"
+            onClick={abrirEdicao}
+            className="border border-black px-3 text-xs font-bold hover:bg-gray-100"
+          >
+            Editar dados
+          </button>
+          <button
+            type="button"
+            onClick={onExcluir}
+            className="border border-black px-3 text-xs font-bold hover:bg-red-100"
+          >
+            Excluir aluno
+          </button>
+        </div>
+      </div>
 
       <div className="flex-1 space-y-3 overflow-y-auto p-3">
+        
+        {editando && (
+          <form onSubmit={salvarDados} className="space-y-1 border border-black bg-yellow-50 p-2">
+            <h3 className="font-bold">Editar dados</h3>
+            {(
+              [
+                ["name", "Nome"],
+                ["cpf", "CPF"],
+                ["telefone", "Telefone"],
+                ["address", "Endereço"],
+              ] as const
+            ).map(([campo, rotulo]) => (
+              <input
+                key={campo}
+                value={form[campo]}
+                onChange={(e) => setForm({ ...form, [campo]: e.target.value })}
+                placeholder={rotulo}
+                className="w-full border border-black px-2 py-1 text-sm"
+              />
+            ))}
+            {erroEdit && <p className="text-xs font-bold text-red-600">{erroEdit}</p>}
+            <div className="flex gap-1">
+              <button
+                type="submit"
+                disabled={salvando}
+                className="border border-black bg-blue-300 px-3 text-xs font-bold hover:bg-blue-400 disabled:opacity-50"
+              >
+                {salvando ? "Salvando…" : "Salvar"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditando(false)}
+                className="border border-black px-3 text-xs font-bold hover:bg-gray-100"
+              >
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
+
         {/* treino */}
         <div>
           <div className="mb-1 flex items-center justify-between">
@@ -114,36 +212,34 @@ export default function BoxTreino({ aluno }: { aluno: Aluno | null }) {
           </div>
         </div>
 
-        {/* pagamentos */}
+        {/* assinatura */}
         <div className="border-t border-black pt-2">
           <div className="mb-1 flex items-center justify-between">
-            <h3 className="font-bold">Pagamentos</h3>
-            <select
-              value={filtro}
-              onChange={(e) => setFiltro(e.target.value as typeof filtro)}
-              className="border border-black px-2 text-sm"
+            <h3 className="font-bold">Assinatura</h3>
+            <button
+              type="button"
+              disabled={renovando}
+              onClick={() => onRenovar?.(1)}
+              className="border border-black px-3 text-xs font-bold hover:bg-gray-100 disabled:opacity-50"
             >
-              <option>Aberto</option>
-              <option>Pago</option>
-              <option>Todos</option>
-            </select>
+              {aluno.assinatura ? "Renovar +1 mês" : "Ativar 1 mês"}
+            </button>
           </div>
 
-          <ul className="space-y-1">
-            {pagamentos.map((p) => (
-              <li
-                key={p.id}
-                className={`flex items-center justify-between border border-black px-3 py-1 text-xs font-bold ${corPagamento[situacao(p)]}`}
-              >
-                <span>{p.referencia}</span>
-                <span>VENCIMENTO {p.vencimento}</span>
-                <span>{brl(p.valor)}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 border-b border-black pb-2 text-center text-xs">
-            Não há mais registros
-          </p>
+          {aluno.assinatura ? (
+            <p
+              className={`border border-black px-3 py-1 text-xs font-bold ${aluno.assinatura.ativa ? "bg-green-100" : "bg-red-200"
+                }`}
+            >
+              {aluno.assinatura.ativa ? "ATIVA" : "VENCIDA"} · válida até{" "}
+              {formatarData(aluno.assinatura.dataFinal)}
+            </p>
+          ) : (
+            <p className="border border-black bg-yellow-100 px-3 py-1 text-xs font-bold">
+              SEM ASSINATURA
+            </p>
+          )}
+          <div className="border-b border-black pb-2" />
         </div>
 
         {/* historico de atv */}
