@@ -38,7 +38,8 @@ app.Use(async (ctx, next) =>
 {
     // Rotas públicas
     if (ctx.Request.Path.StartsWithSegments("/login") ||
-        ctx.Request.Path.StartsWithSegments("/openapi"))
+        ctx.Request.Path.StartsWithSegments("/openapi") ||
+        (ctx.Request.Path.StartsWithSegments("/treinos") && HttpMethods.IsGet(ctx.Request.Method)))
     {
         await next();
         return;
