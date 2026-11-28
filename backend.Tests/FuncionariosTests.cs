@@ -32,7 +32,9 @@ public class FuncionariosTests : IClassFixture<ApiFactory>
     {
         using var conn = _f.AbrirConexao();
         using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT COUNT(*) FROM Current_sessions";
+        // cmd.CommandText = "SELECT COUNT(*) FROM Current_sessions";
+        cmd.CommandText = "SELECT COUNT(*) FROM Current_sessions WHERE session_token <> $t";
+        cmd.Parameters.AddWithValue("$t", ApiFactory.TestToken);
         return (long)cmd.ExecuteScalar()!;
     }
 

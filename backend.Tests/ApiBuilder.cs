@@ -16,7 +16,22 @@ public class ApiFactory : WebApplicationFactory<Program>
         CriarBanco();
     }
 
+    public const string TestToken = "00000000000000000000000000000000"; // 32 chars
     
+    private void InserirTokenTeste()
+    {
+        using var conn = AbrirConexao();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "INSERT OR REPLACE INTO Current_sessions (session_token) VALUES ($t)";
+        cmd.Parameters.AddWithValue("$t", TestToken);
+        cmd.ExecuteNonQuery();
+    }
+    
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.DefaultRequestHeaders.Add("session-token", TestToken);
+    }
 
     private void CriarBanco()
     {
@@ -26,6 +41,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         using var cmd = conn.CreateCommand();
         cmd.CommandText = schema;
         cmd.ExecuteNonQuery();
+        InserirTokenTeste();
     }
 
     // O Program.cs lê "DbPath" logo no início, então a variável de ambiente
@@ -72,6 +88,7 @@ public class ApiFactory : WebApplicationFactory<Program>
             DELETE FROM sqlite_sequence;
             """;
         cmd.ExecuteNonQuery();
+        InserirTokenTeste();
     }
 
     /// <summary>Insere um membro direto no banco e devolve o id. CPF único automático se não for informado.</summary>
