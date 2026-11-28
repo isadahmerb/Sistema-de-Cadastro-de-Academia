@@ -34,3 +34,24 @@ backend/db.db
 ```
 
 Tabelas criadas: `Membros`, `Funcionarios`, `Treinos`, `Pagamentos`, `Historico_Atividades` e `Current_sessions`.
+
+#
+
+## Inicialização do código
+
+#### Acesso
+ADM: http://localhost:3000/
+
+Aluno: http://localhost:3000/acesso-aluno
+
+### Frontend
+```bash
+cd .\frontend\academia-unisul\
+npm run dev
+```
+
+### Backend
+```bash
+cd .\backend\
+dotnet run
+```
