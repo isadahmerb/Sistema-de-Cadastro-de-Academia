@@ -182,6 +182,88 @@ app.MapPost("/clientes", (CreateClientRequest new_client) =>
     }
 }).WithName("addClient");
 
+app.MapPut("/clientes/{id}", (int id, UpdateClientRequest req) =>
+{
+    if (string.IsNullOrWhiteSpace(req.name) || string.IsNullOrWhiteSpace(req.cpf))
+        return Results.BadRequest("Informe nome e CPF");
+
+    using SqliteCommand command = new(@"
+        UPDATE Membros
+        SET Nome = $nome, Cpf = $cpf, Telefone = $telefone, Endereco = $endereco
+        WHERE id = $id",
+        sqlConnection);
+    command.Parameters.AddWithValue("$id", id);
+    command.Parameters.AddWithValue("$nome", req.name);
+    command.Parameters.AddWithValue("$cpf", req.cpf);
+    command.Parameters.AddWithValue("$telefone", req.telefone);
+    command.Parameters.AddWithValue("$endereco", req.address);
+
+    try
+    {
+        return command.ExecuteNonQuery() == 0
+            ? Results.NotFound()
+            : Results.NoContent();
+    }
+    catch (SqliteException e) when (e.SqliteErrorCode == 19)
+    {
+        return Results.Conflict($"O CPF {req.cpf} já é usado por outro cliente");
+    }
+}).WithName("updateClient");
+
+app.MapDelete("/clientes/{id}", (int id) =>
+{
+    using var tx = sqlConnection.BeginTransaction();
+
+    // Descobre as fichas (também confirma que o cliente existe)
+    long?[] fichas = new long?[3];
+    using (SqliteCommand sel = new(
+               "SELECT id_treino_a, id_treino_b, id_treino_c FROM Membros WHERE id = $id",
+               sqlConnection, tx))
+    {
+        sel.Parameters.AddWithValue("$id", id);
+        using var reader = sel.ExecuteReader();
+        if (!reader.Read())
+            return Results.NotFound();
+
+        for (int i = 0; i < 3; i++)
+            fichas[i] = reader.IsDBNull(i) ? null : reader.GetInt64(i);
+    }
+
+    // Pagamentos têm ON DELETE RESTRICT: não apaga quem tem histórico financeiro
+    using (SqliteCommand check = new(
+               "SELECT COUNT(*) FROM Pagamentos WHERE id_membro = $id", sqlConnection, tx))
+    {
+        check.Parameters.AddWithValue("$id", id);
+        if ((long)check.ExecuteScalar()! > 0)
+            return Results.Conflict("Esse cliente tem pagamentos registrados e não pode ser removido");
+    }
+
+    void Exec(string sql, long valor)
+    {
+        using SqliteCommand c = new(sql, sqlConnection, tx);
+        c.Parameters.AddWithValue("$p", valor);
+        c.ExecuteNonQuery();
+    }
+
+    // Ordem importa: Historico_Treinos referencia Treino com RESTRICT
+    Exec("DELETE FROM Historico_Treinos WHERE id_membro = $p", id);
+    Exec("DELETE FROM Historico_Atividades WHERE id_membro = $p", id);
+    Exec("DELETE FROM Treinos WHERE id_membro = $p", id);
+    Exec("DELETE FROM Validade_Assinaturas WHERE id_membro = $p", id);
+    Exec("DELETE FROM Membros WHERE id = $p", id);
+
+    // Remove as 3 fichas que foram criadas junto com o cliente
+    foreach (long? ficha in fichas)
+    {
+        if (ficha is null) continue;
+        Exec("DELETE FROM Treino_Sets WHERE id_treino = $p", ficha.Value);
+        Exec("DELETE FROM Treino WHERE id = $p", ficha.Value);
+    }
+
+    tx.Commit();
+    return Results.NoContent();
+}).WithName("removeClient");
+
 app.MapPost("/employee", (CreateEmployeeRequest new_employee) =>
 {
     // TODO: Validação das informações recebidas
@@ -748,6 +830,7 @@ record CreateSubscriptionRequest(int id_membro, string data_final);
 record UpdateSubscriptionRequest(string data_final);
 record CreateTrainingLogRequest(int id_membro, int id_treino, string? dia);
 record UpdateTrainingLogRequest(int id_treino, string dia);
+record UpdateClientRequest(string name, string cpf, string telefone, string address);
 
 class Utils
 {
