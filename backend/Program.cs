@@ -38,8 +38,6 @@ app.Use(async (ctx, next) =>
 {
     // Rotas públicas
     var path = ctx.Request.Path;
-
-    var path = ctx.Request.Path;
     var method = ctx.Request.Method;
 
     bool publica =
