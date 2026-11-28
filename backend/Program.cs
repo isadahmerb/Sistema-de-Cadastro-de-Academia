@@ -37,9 +37,12 @@ app.UseHttpsRedirection();
 app.Use(async (ctx, next) =>
 {
     // Rotas públicas
-    if (ctx.Request.Path.StartsWithSegments("/login") ||
-        ctx.Request.Path.StartsWithSegments("/openapi") ||
-        (ctx.Request.Path.StartsWithSegments("/treinos") && HttpMethods.IsGet(ctx.Request.Method)))
+    var path = ctx.Request.Path;
+
+    if (path.StartsWithSegments("/login") ||
+        path.StartsWithSegments("/openapi") ||
+        (path.StartsWithSegments("/treinos") &&
+         (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsPost(ctx.Request.Method))))
     {
         await next();
         return;
