@@ -39,10 +39,17 @@ app.Use(async (ctx, next) =>
     // Rotas públicas
     var path = ctx.Request.Path;
 
-    if (path.StartsWithSegments("/login") ||
+    var path = ctx.Request.Path;
+    var method = ctx.Request.Method;
+
+    bool publica =
+        path.StartsWithSegments("/login") ||
         path.StartsWithSegments("/openapi") ||
-        (path.StartsWithSegments("/treinos") &&
-         (HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsPost(ctx.Request.Method))))
+        (path.StartsWithSegments("/historico-treinos") && (HttpMethods.IsGet(method) || HttpMethods.IsPost(method))) ||
+        (path.StartsWithSegments("/exercicios") && HttpMethods.IsGet(method)) ||
+        (path.StartsWithSegments("/sets") && HttpMethods.IsGet(method));
+
+    if (publica)
     {
         await next();
         return;
