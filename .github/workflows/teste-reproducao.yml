@@ -12,6 +12,7 @@ jobs:
     timeout-minutes: 10
     env:
       URL: http://localhost:5000
+      TOKEN: "00000000000000000000000000000000"
     steps:
       - name: Clonar repositório
         uses: actions/checkout@v4
@@ -36,6 +37,7 @@ jobs:
           find . -name "*.db" | tee dbs.txt
           test "$(wc -l < dbs.txt)" -eq 1
           sqlite3 backend/db.db ".tables"
+          sqlite3 backend/db.db "INSERT INTO Current_sessions (session_token) VALUES ('$TOKEN');"
 
       - name: Compilar backend
         run: dotnet build backend --configuration Release
@@ -71,21 +73,23 @@ jobs:
       - name: Cadastro e consulta
         run: |
           code=$(curl -s -o resp.json -w "%{http_code}" -X POST "$URL/clientes" \
+            -H "session-token: $TOKEN" \
             -H "Content-Type: application/json" \
             -d '{"name":"Teste Silva","cpf":"12345678900","telefone":"48999999999","address":"Rua A, 1"}')
           cat resp.json; echo
           test "$code" = "201"
 
-          curl -sf "$URL/clientes/1" | tee cliente.json
+          curl -sf -H "session-token: $TOKEN" "$URL/clientes/1" | tee cliente.json
           echo
           grep -q "Teste Silva" cliente.json
 
-          curl -sf "$URL/clientes" | tee lista.json
+          curl -sf -H "session-token: $TOKEN" "$URL/clientes" | tee lista.json
           echo
           grep -q "Teste Silva" lista.json
 
           # CPF repetido deve dar 409
           code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$URL/clientes" \
+            -H "session-token: $TOKEN" \
             -H "Content-Type: application/json" \
             -d '{"name":"Outro","cpf":"12345678900","telefone":"1","address":"x"}')
           test "$code" = "409"
@@ -105,7 +109,7 @@ jobs:
             curl -s -o /dev/null "$URL/clientes" && break
             sleep 1
           done
-          curl -sf "$URL/clientes" | tee ../depois_restart.json
+          curl -sf -H "session-token: $TOKEN" "$URL/clientes" | tee ../depois_restart.json
           echo
           grep -q "Teste Silva" ../depois_restart.json
 

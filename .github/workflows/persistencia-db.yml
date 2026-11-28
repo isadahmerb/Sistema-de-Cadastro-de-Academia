@@ -13,6 +13,7 @@ jobs:
 
     env:
       URL: http://localhost:5000
+      TOKEN: "00000000000000000000000000000000"
 
     steps:
       - name: Clonar repositório
@@ -36,6 +37,7 @@ jobs:
           bash init_db_linux.sh
           test -f backend/db.db
           sqlite3 backend/db.db ".tables"
+          sqlite3 backend/db.db "INSERT INTO Current_sessions (session_token) VALUES ('$TOKEN');"
 
       - name: Compilar backend
         run: dotnet build backend --configuration Release
@@ -63,12 +65,14 @@ jobs:
           set -euxo pipefail
           code=$(curl -s -o cliente1.json -w "%{http_code}" \
             -X POST "$URL/clientes" \
+            -H "session-token: $TOKEN" \
             -H "Content-Type: application/json" \
             -d '{"name":"Persistencia Um","cpf":"11111111111","telefone":"48999999999","address":"Rua A, 1"}')
           test "$code" = "201"
 
           code=$(curl -s -o cliente2.json -w "%{http_code}" \
             -X POST "$URL/clientes" \
+            -H "session-token: $TOKEN" \
             -H "Content-Type: application/json" \
             -d '{"name":"Persistencia Dois","cpf":"22222222222","telefone":"48988888888","address":"Rua B, 2"}')
           test "$code" = "201"
@@ -82,8 +86,8 @@ jobs:
           echo "$id1" > cliente1.id
           echo "$id2" > cliente2.id
 
-          curl -fsS "$URL/clientes/$id1" | tee consulta1.json
-          curl -fsS "$URL/clientes/$id2" | tee consulta2.json
+          curl -fsS -H "session-token: $TOKEN" "$URL/clientes/$id1" | tee consulta1.json
+          curl -fsS -H "session-token: $TOKEN" "$URL/clientes/$id2" | tee consulta2.json
 
           grep -q "Persistencia Um" consulta1.json
           grep -q "Persistencia Dois" consulta2.json
@@ -137,15 +141,15 @@ jobs:
           id1=$(cat cliente1.id)
           id2=$(cat cliente2.id)
 
-          curl -fsS "$URL/clientes/$id1" | tee depois1.json
-          curl -fsS "$URL/clientes/$id2" | tee depois2.json
+          curl -fsS -H "session-token: $TOKEN" "$URL/clientes/$id1" | tee depois1.json
+          curl -fsS -H "session-token: $TOKEN" "$URL/clientes/$id2" | tee depois2.json
 
           grep -q "Persistencia Um" depois1.json
           grep -q "11111111111" depois1.json
           grep -q "Persistencia Dois" depois2.json
           grep -q "22222222222" depois2.json
 
-          curl -fsS "$URL/clientes" | tee lista_depois.json
+          curl -fsS -H "session-token: $TOKEN" "$URL/clientes" | tee lista_depois.json
 
           grep -q "Persistencia Um" lista_depois.json
           grep -q "Persistencia Dois" lista_depois.json
