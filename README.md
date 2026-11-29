@@ -55,3 +55,31 @@ npm run dev
 cd .\backend\
 dotnet run
 ```
+
+## Autenticação e Gestão de Funcionários
+ 
+Este documento descreve, de forma resumida, como funcionam a autenticação dos usuários e o gerenciamento de funcionários no sistema.
+ 
+### Login
+ 
+O login é feito exclusivamente pelo **webapp**, que é o ponto de entrada para a autenticação dos usuários.
+ 
+#### Senha
+ 
+Por questões de segurança, a senha nunca é armazenada em texto puro. Ela é protegida com **hash e salt**, o que dificulta ataques de força bruta e de tabelas pré-computadas.
+ 
+#### Token de sessão
+ 
+- Cada login bem-sucedido gera um **novo token de sessão**.
+- O token é usado para identificar o usuário nas requisições seguintes, sem a necessidade de enviar as credenciais novamente.
+- Se o token ficar **mais de 8 horas sem ser usado**, ele é invalidado automaticamente.
+- Após a invalidação, é necessário **fazer login novamente** para obter um novo token.
+### Gestão de funcionários
+ 
+Os provedores do serviço de gerenciamento de academia são responsáveis por manter a base de funcionários, e realizam as seguintes operações **pela API**:
+ 
+- Cadastro de funcionários
+- Modificação de dados de funcionários
+- Deleção de funcionários
+ 
+
